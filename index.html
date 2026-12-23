@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SignGuard AI — Signature Verification</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="page-bg"></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">SignGuard AI</h1>
+          <p class="brand-sub">Signature Authenticity Verification System</p>
+        </div>
+      </div>
+
+      <div class="header-badges">
+        <span class="pill pill-ready" id="modelStatusPill">
+          <span class="dot"></span>
+          Model Ready &bull; 2,640 Trained
+        </span>
+        <button class="btn-ghost btn-sm" id="toggleModelCardBtn" type="button">
+          Model Benchmarks
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Hero Intro -->
+    <section class="intro-bar">
+      <p>
+        Upload a signature image to verify whether it is
+        <strong class="text-genuine">Genuine (Asli)</strong> or
+        <strong class="text-forged">Forged (Nakli)</strong>.
+        Powered by a pure JavaScript ensemble trained locally on your
+        <code>signatures/</code> dataset (55 writers, 2,640 PNG samples).
+      </p>
+    </section>
+
+    <!-- Main 2-column Workspace -->
+    <div class="workspace-grid">
+      <!-- Left: Upload / Input & Preview -->
+      <section class="card input-card">
+        <div class="card-head">
+          <h2>Signature Input</h2>
+          <div class="tab-switch" role="tablist" aria-label="Input method">
+            <button class="tab-btn active" id="tabUpload" type="button" role="tab" aria-selected="true">Upload Image</button>
+            <button class="tab-btn" id="tabDraw" type="button" role="tab" aria-selected="false">Draw Signature</button>
+          </div>
+        </div>
+
+        <!-- Upload Panel -->
+        <div id="uploadPanel" class="tab-panel active">
+          <label for="fileInput" class="drop-zone" id="dropZone">
+            <input type="file" id="fileInput" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden />
+            <div class="drop-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+            </div>
+            <p class="drop-title">Drag &amp; drop signature image here</p>
+            <p class="drop-hint">or <span class="link-like">browse files</span> &bull; PNG, JPG, JPEG, WEBP</p>
+          </label>
+
+          <div class="sample-bar">
+            <span class="sample-label">Try unseen test samples:</span>
+            <button class="btn-chip btn-chip-genuine" id="loadSampleGenuine" type="button">
+              Sample Genuine (Writer #45)
+            </button>
+            <button class="btn-chip btn-chip-forged" id="loadSampleForged" type="button">
+              Sample Forged (Writer #48)
+            </button>
+          </div>
+        </div>
+
+        <!-- Draw Panel -->
+        <div id="drawPanel" class="tab-panel">
+          <div class="draw-wrap">
+            <canvas id="drawCanvas" width="520" height="220"></canvas>
+            <div class="draw-hint" id="drawHint">Sign here with mouse or touch</div>
+          </div>
+          <div class="draw-actions">
+            <button class="btn-ghost btn-sm" id="clearDrawBtn" type="button">Clear Pad</button>
+            <button class="btn-secondary btn-sm" id="useDrawingBtn" type="button">Use Drawing</button>
+          </div>
+        </div>
+
+        <!-- Preview Stage -->
+        <div class="preview-box hidden" id="previewBox">
+          <div class="preview-head">
+            <div>
+              <span class="preview-caption" id="previewFilename">Uploaded Signature Sample</span>
+              <span class="preview-meta" id="previewMeta"></span>
+            </div>
+            <button class="btn-ghost btn-xs" id="clearImageBtn" type="button">Remove</button>
+          </div>
+
+          <div class="view-modes hidden" id="viewModes">
+            <button class="view-btn active" data-view="original" type="button">Original</button>
+            <button class="view-btn" data-view="binary" type="button">Normalized Ink</button>
+            <button class="view-btn" data-view="skeleton" type="button">Skeleton + Keypoints</button>
+          </div>
+
+          <div class="canvas-stage">
+            <canvas id="previewCanvas"></canvas>
+            <div class="skeleton-legend hidden" id="skeletonLegend">
+              <span><i class="lg-dot lg-ep"></i> Endpoint</span>
+              <span><i class="lg-dot lg-jp"></i> Junction</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Error Banner -->
+        <div class="alert alert-error hidden" id="errorBanner" role="alert"></div>
+
+        <!-- Analyze CTA -->
+        <button class="btn-primary btn-analyze" id="analyzeBtn" type="button" disabled>
+          <span class="btn-spinner hidden" id="analyzeSpinner"></span>
+          <svg class="btn-icon" id="analyzeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <span id="analyzeText">Analyze Signature</span>
+        </button>
+
+        <p class="privacy-note">
+          All preprocessing &amp; ML inference runs 100% locally in your browser &mdash; images are never uploaded anywhere.
+        </p>
+      </section>
+
+      <!-- Right: Analysis Report -->
+      <section class="card report-card">
+        <div class="card-head">
+          <h2>Analysis Report</h2>
+          <span class="report-tag" id="reportTimestamp">Awaiting input</span>
+        </div>
+
+        <!-- Empty State -->
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 12l2 2 4-4" />
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+          </div>
+          <h3>Ready to Verify</h3>
+          <p>Upload a signature image (or pick a dataset sample) and click <strong>Analyze Signature</strong> to inspect authenticity confidence, stroke patterns, and forensic metrics.</p>
+          <div class="pipeline-steps">
+            <span>1. Otsu Ink Isolation</span>
+            <span>2. Crop &amp; 160&times;80 Normalize</span>
+            <span>3. Skeleton + HOG Features</span>
+            <span>4. Ensemble Prediction</span>
+          </div>
+        </div>
+
+        <!-- Populated Report -->
+        <div class="report-body hidden" id="reportBody">
+          <!-- Verdict Banner -->
+          <div class="verdict-banner" id="verdictBanner">
+            <div class="verdict-icon" id="verdictIcon"></div>
+            <div class="verdict-copy">
+              <span class="verdict-eyebrow" id="verdictEyebrow">VERIFICATION RESULT</span>
+              <h3 class="verdict-title" id="verdictTitle">GENUINE SIGNATURE (Asli)</h3>
+            </div>
+            <div class="verdict-score">
+              <span class="score-label" id="confidenceLabel">Authenticity Confidence</span>
+              <span class="score-value" id="confidenceValue">0.00%</span>
+            </div>
+          </div>
+
+          <!-- Progress Meter -->
+          <div class="meter-block">
+            <div class="meter-labels">
+              <span>Forged (0%)</span>
+              <span>Threshold: 50%</span>
+              <span>Genuine (100%)</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="progressFill"></div>
+              <div class="threshold-mark" title="Decision boundary (50%)"></div>
+            </div>
+          </div>
+
+          <!-- Observation Box -->
+          <div class="observation-box" id="observationBox">
+            <div class="obs-title">Observation</div>
+            <ul class="obs-list" id="observationList"></ul>
+          </div>
+
+          <!-- Individual Model Votes -->
+          <div class="sub-section">
+            <h4>Ensemble Model Votes</h4>
+            <div class="votes-grid" id="votesGrid"></div>
+          </div>
+
+          <!-- Forensic Metrics -->
+          <div class="sub-section">
+            <div class="sub-head">
+              <h4>Forensic Stroke Metrics</h4>
+              <span class="sub-hint">Compared vs. dataset mean (Genuine / Forged)</span>
+            </div>
+            <div class="metrics-grid" id="metricsGrid"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Model Training & Test Evaluation Section -->
+    <section class="card eval-card hidden" id="evalSection">
+      <div class="card-head eval-head">
+        <div>
+          <h2>Dataset Training &amp; Model Benchmarks</h2>
+          <p class="eval-sub" id="evalSummary">
+            Evaluated on all 2,640 images from <code>signatures/full_org</code> &amp; <code>signatures/full_forg</code> (55 writers, 110 ink-normalized features).
+          </p>
+        </div>
+        <div class="tab-switch" role="tablist" aria-label="Evaluation split">
+          <button class="tab-btn active" id="splitWD" type="button">Writer-Disjoint Test (Unseen Writers)</button>
+          <button class="tab-btn" id="splitRand" type="button">Stratified 80/20 Test</button>
+        </div>
+      </div>
+
+      <div class="eval-grid">
+        <div class="table-wrap">
+          <table class="bench-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Accuracy</th>
+                <th>Precision</th>
+                <th>Recall</th>
+                <th>F1 Score</th>
+                <th>ROC-AUC</th>
+              </tr>
+            </thead>
+            <tbody id="benchTableBody"></tbody>
+          </table>
+          <p class="eval-note" id="evalNote"></p>
+        </div>
+
+        <div class="cm-card">
+          <h4>Ensemble Confusion Matrix (<span id="cmSplitLabel">528 test images</span>)</h4>
+          <div class="cm-grid">
+            <div class="cm-corner"></div>
+            <div class="cm-col-head">Pred: Forged</div>
+            <div class="cm-col-head">Pred: Genuine</div>
+
+            <div class="cm-row-head">True: Forged</div>
+            <div class="cm-cell cm-good" id="cmTN">TN: 0</div>
+            <div class="cm-cell cm-bad" id="cmFP">FP: 0</div>
+
+            <div class="cm-row-head">True: Genuine</div>
+            <div class="cm-cell cm-bad" id="cmFN">FN: 0</div>
+            <div class="cm-cell cm-good" id="cmTP">TP: 0</div>
+          </div>
+          <p class="cm-caption" id="cmCaption"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Session History -->
+    <section class="card history-card hidden" id="historySection">
+      <div class="card-head">
+        <h2>Recent Verification History</h2>
+        <button class="btn-ghost btn-xs" id="clearHistoryBtn" type="button">Clear History</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span><strong>SignGuard AI</strong> &mdash; Converted from Streamlit to HTML, CSS &amp; JavaScript</span>
+      <span>Files: <code>index.html</code> &bull; <code>style.css</code> &bull; <code>script.js</code> &bull; <code>app.js</code></span>
+    </div>
+  </footer>
+
+  <!-- Load ML engine + trained model weights first, then UI controller -->
+  <script src="script.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
+
